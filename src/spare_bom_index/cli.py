@@ -248,10 +248,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_annul.add_argument("--reason", default="技术图号废止", help="废止原因")
     p_annul.add_argument("--expected-version", type=int, default=None, help="乐观锁期望版本号")
 
-    p_rollback = sub.add_parser("rollback", help="回滚至安全历史世代")
-    p_rollback.add_argument("--target-generation", default=None, help="目标世代 ID（留空则自动计算）")
+    p_rollback = sub.add_parser("rollback", help="回滚至安全历史世代（强制祖先链校验与墓碑作用域收敛）")
+    p_rollback.add_argument("--target-generation", default=None, help="目标世代 ID（留空则自动计算，仅限合法祖先）")
     p_rollback.add_argument("--expected-version", type=int, default=None, help="乐观锁期望版本号")
-    p_rollback.add_argument("--deactivate-newer-tombstones", action="store_true")
+    p_rollback.add_argument(
+        "--deactivate-newer-tombstones",
+        action="store_true",
+        help="兼容保留：墓碑始终按目标快照作用域收敛，此标志不再触发整批解封",
+    )
 
     p_search = sub.add_parser("search", help="在激活世代上执行混合检索")
     p_search.add_argument("--query", required=True, help="图号或规格检索词")

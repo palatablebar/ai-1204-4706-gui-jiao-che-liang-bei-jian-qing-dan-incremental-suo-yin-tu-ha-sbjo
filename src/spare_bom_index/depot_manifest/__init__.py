@@ -5,6 +5,11 @@ from spare_bom_index.depot_manifest.contracts import (
     LedgerVerificationResult,
     ManifestRecord,
 )
+from spare_bom_index.depot_manifest.proof_ledger import (
+    recompute_generation_active_digest,
+    verify_manifest_chain,
+    verify_rollback_proof,
+)
 from spare_bom_index.depot_manifest.service import DepotManifestService
 
 __all__ = [
@@ -12,4 +17,7 @@ __all__ = [
     "GenerationProofCertificate",
     "LedgerVerificationResult",
     "ManifestRecord",
+    "recompute_generation_active_digest",
+    "verify_manifest_chain",
+    "verify_rollback_proof",
 ]

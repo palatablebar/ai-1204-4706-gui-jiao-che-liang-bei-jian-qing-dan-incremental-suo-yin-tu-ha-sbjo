@@ -60,6 +60,8 @@ class SafeRollbackPlan:
     surviving_parts_in_target: int
     eliminated_revoked_parts: int
     rationale: str
+    ancestor_chain_valid: bool = True
+    ancestor_chain: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -69,6 +71,8 @@ class SafeRollbackPlan:
             "surviving_parts_in_current": self.surviving_parts_in_current,
             "surviving_parts_in_target": self.surviving_parts_in_target,
             "eliminated_revoked_parts": self.eliminated_revoked_parts,
+            "ancestor_chain_valid": self.ancestor_chain_valid,
+            "ancestor_chain": list(self.ancestor_chain),
             "rationale": self.rationale,
         }
 
@@ -107,7 +111,12 @@ class AnnulmentOrderReceipt:
 
 @dataclass(frozen=True)
 class RollbackExecutionReceipt:
-    """Receipt returned after executing a verified generation rollback."""
+    """Receipt returned after executing a verified generation rollback.
+
+    When ancestor validation fails the entry refuses to switch pointers: ``rolled_back``
+    stays False, target/previous generation both point at the still-active generation,
+    ``new_lock_version`` equals ``previous_lock_version`` and no tombstone is released.
+    """
 
     previous_generation_id: str | None
     target_generation_id: str
@@ -117,6 +126,12 @@ class RollbackExecutionReceipt:
     stale_cache_purged: int
     surviving_part_count: int
     rationale: str = field(default="")
+    rolled_back: bool = True
+    ancestor_chain_valid: bool = True
+    retained_tombstones: tuple[str, ...] = ()
+    released_tombstones: tuple[str, ...] = ()
+    expected_active_digest: str = ""
+    proof_verified: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -128,4 +143,10 @@ class RollbackExecutionReceipt:
             "stale_cache_purged": self.stale_cache_purged,
             "surviving_part_count": self.surviving_part_count,
             "rationale": self.rationale,
+            "rolled_back": self.rolled_back,
+            "ancestor_chain_valid": self.ancestor_chain_valid,
+            "retained_tombstones": list(self.retained_tombstones),
+            "released_tombstones": list(self.released_tombstones),
+            "expected_active_digest": self.expected_active_digest,
+            "proof_verified": self.proof_verified,
         }

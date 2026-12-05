@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from spare_bom_index.bom_normalizer.service import BomNormalizerService
 from spare_bom_index.core.bom_store import BomStore
+from spare_bom_index.depot_manifest import verify_rollback_proof
 from spare_bom_index.drawing_annulment.annulment_planner import (
     compute_safe_rollback_plan,
+    is_ancestor_of_current,
     scan_affected_parts,
 )
 from spare_bom_index.drawing_annulment.contracts import (
@@ -104,11 +106,12 @@ class DrawingAnnulmentService:
                 expected_version=new_state.lock_version,
                 deactivate_newer_tombstones=False,
             )
-            auto_rolled_to = rb.target_generation_id
-            final_lock_version = rb.new_lock_version
-            final_digest = rb.new_active_digest
-            final_active_gen = rb.target_generation_id
-            surviving_after = rb.surviving_part_count
+            if rb.rolled_back:
+                auto_rolled_to = rb.target_generation_id
+                final_lock_version = rb.new_lock_version
+                final_digest = rb.new_active_digest
+                final_active_gen = rb.target_generation_id
+                surviving_after = rb.surviving_part_count
 
         return AnnulmentOrderReceipt(
             order_id=request.order_id,
@@ -134,6 +137,18 @@ class DrawingAnnulmentService:
             revoked,
         )
 
+    def _surviving_part_count(self, generation_id: str, active_revoked: set[str]) -> int:
+        target_gen = self.store.get_generation(generation_id)
+        if target_gen is None:
+            return 0
+        surviving = 0
+        for doc in target_gen.payload.get("documents", {}).values():
+            codes = {str(doc.get("canonical_drawing_code", "")).strip().upper()}
+            codes.update(str(a).strip().upper() for a in doc.get("vendor_aliases", []))
+            if not (codes & active_revoked):
+                surviving += 1
+        return surviving
+
     def execute_rollback(
         self,
         *,
@@ -141,34 +156,118 @@ class DrawingAnnulmentService:
         expected_version: int,
         deactivate_newer_tombstones: bool = False,
     ) -> RollbackExecutionReceipt:
-        """Roll back the active generation pointer atomically and verify surviving part counts."""
+        """Roll back under strict ancestor-chain validation with scoped tombstone retention.
+
+        Safety rules enforced at this single rollback entry:
+          * the target must lie on the current generation's verified ancestor chain;
+          * ancestor validation failure keeps the original generation and lock version;
+          * hazard tombstones whose drawings exist inside the target snapshot stay active;
+          * only high-generation-only tombstones (drawings absent from the target) are released;
+          * the post-rollback active digest must be reproducible from the real stored snapshot.
+
+        ``deactivate_newer_tombstones`` is retained for API compatibility but no longer drives
+        a blanket unseal: tombstone scoping is always applied deterministically.
+        """
+        del deactivate_newer_tombstones  # legacy flag; scoped retention is now mandatory
+
+        state = self.store.get_lock_state()
+        current_generation_id = state.active_generation_id
         plan = self.plan_safe_rollback()
         chosen = target_generation_id or plan.recommended_generation_id
         if not chosen:
             raise ValueError("No valid rollback target generation available")
+        if not current_generation_id:
+            raise ValueError("No active generation exists to roll back")
 
-        switch_receipt = self.generation_lock.switch_active_generation(
+        generations = self.store.list_generations()
+        if all(g.generation_id != chosen for g in generations):
+            raise ValueError(f"Target generation does not exist: {chosen}")
+        if chosen != current_generation_id and not is_ancestor_of_current(
+            generations, current_generation_id, chosen
+        ):
+            # Ancestor validation failed: keep the original generation, version, and tombstones.
+            active_revoked = {t.canonical_drawing for t in self.store.list_active_tombstones()}
+            surviving = self._surviving_part_count(current_generation_id, active_revoked)
+            rationale = (
+                f"回滚目标 {chosen} 不在当前世代 {current_generation_id} 的合法祖先链上，"
+                "拒绝切换并保留原版分代。"
+            )
+            return RollbackExecutionReceipt(
+                previous_generation_id=current_generation_id,
+                target_generation_id=current_generation_id,
+                previous_lock_version=expected_version,
+                new_lock_version=expected_version,
+                new_active_digest=state.active_digest,
+                stale_cache_purged=0,
+                surviving_part_count=surviving,
+                rationale=rationale,
+                rolled_back=False,
+                ancestor_chain_valid=False,
+                retained_tombstones=tuple(sorted(active_revoked)),
+                released_tombstones=(),
+                expected_active_digest=state.active_digest,
+                proof_verified=True,
+            )
+
+        result = self.store.rollback_active_generation_scoped(
             target_generation_id=chosen,
             expected_version=expected_version,
             mark_previous_status="ROLLED_BACK",
-            deactivate_newer_tombstones=deactivate_newer_tombstones,
-            purge_stale_cache=True,
         )
-        target_gen = self.store.get_generation(chosen)
-        active_revoked = {t.canonical_drawing for t in self.store.list_active_tombstones()}
-        surviving = 0
-        if target_gen is not None:
-            for doc in target_gen.payload.get("documents", {}).values():
-                if str(doc.get("canonical_drawing_code", "")).upper() not in active_revoked:
-                    surviving += 1
 
+        target_gen = self.store.get_generation(chosen)
+        active_tombstones = self.store.list_active_tombstones()
+        active_revoked = {t.canonical_drawing for t in active_tombstones}
+        surviving = self._surviving_part_count(chosen, active_revoked)
+
+        proof_ok, expected_digest = verify_rollback_proof(
+            generation=target_gen,
+            recorded_active_digest=result.active_digest,
+            active_tombstone_drawings=sorted(active_revoked),
+            retained_tombstones=result.retained_tombstones,
+        )
+        if not proof_ok:
+            raise RuntimeError(f"Rollback proof acceptance failed: {expected_digest}")
+
+        if not result.switched:
+            # Transaction-level guard also refused the switch; surface a safe no-op receipt.
+            rationale = (
+                f"祖先链事务校验未通过，保留原版分代 {current_generation_id}。"
+            )
+            return RollbackExecutionReceipt(
+                previous_generation_id=result.previous_generation_id,
+                target_generation_id=result.active_generation_id,
+                previous_lock_version=result.previous_lock_version,
+                new_lock_version=result.new_lock_version,
+                new_active_digest=result.active_digest,
+                stale_cache_purged=0,
+                surviving_part_count=surviving,
+                rationale=rationale,
+                rolled_back=False,
+                ancestor_chain_valid=False,
+                retained_tombstones=result.retained_tombstones,
+                released_tombstones=result.released_tombstones,
+                expected_active_digest=expected_digest,
+                proof_verified=proof_ok,
+            )
+
+        rationale = plan.rationale or (
+            f"已回滚至祖先世代 {chosen}，保留 {len(result.retained_tombstones)} 条作用域内隐患墓碑，"
+            f"释放 {len(result.released_tombstones)} 条高代专属墓碑。"
+        )
         return RollbackExecutionReceipt(
-            previous_generation_id=switch_receipt.previous_generation_id,
-            target_generation_id=switch_receipt.active_generation_id,
-            previous_lock_version=switch_receipt.previous_lock_version,
-            new_lock_version=switch_receipt.new_lock_version,
-            new_active_digest=switch_receipt.active_digest,
-            stale_cache_purged=switch_receipt.stale_cache_purged,
+            previous_generation_id=result.previous_generation_id,
+            target_generation_id=result.active_generation_id,
+            previous_lock_version=result.previous_lock_version,
+            new_lock_version=result.new_lock_version,
+            new_active_digest=result.active_digest,
+            stale_cache_purged=result.stale_cache_purged,
             surviving_part_count=surviving,
-            rationale=plan.rationale,
+            rationale=rationale,
+            rolled_back=True,
+            ancestor_chain_valid=True,
+            retained_tombstones=result.retained_tombstones,
+            released_tombstones=result.released_tombstones,
+            expected_active_digest=expected_digest,
+            proof_verified=proof_ok,
         )

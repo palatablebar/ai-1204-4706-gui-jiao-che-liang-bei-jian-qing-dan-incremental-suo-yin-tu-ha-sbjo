@@ -44,6 +44,18 @@ active_digest = SHA256({
 - `multi_field_probe.search()` 在命中 `retrieval_cache` 前严格校验 `(generation_id, active_digest, policy_digest)` 三元组；任一不等即标记 `stale_cache_rejected=True` 并基于当前活跃墓碑重算。
 - `drift_verifier.audit_cache()` 可离线巡检并清理仍携带陈旧世代或已废止图号的缓存行。
 
+## 3A. 安全回滚入口契约（祖先链 + 墓碑作用域 + 证明验收）
+
+`drawing_annulment.execute_rollback()` 是唯一的回滚执行入口，强制以下不可绕过的规则：
+
+1. **严格祖先链校验**：目标世代必须能从当前激活世代沿 `parent_generation_id` 链接达（严格祖先，不含当前世代自身）。校验在 `BEGIN IMMEDIATE` 写事务内复核一遍，防止并发窗口内链关系变化。
+2. **校验失败保留原版分代**：目标不在祖先链（含断链、指向后代/旁支）时，不移动激活指针、不递增 `lock_version`、不改写任何墓碑，返回 `rolled_back=False`、`ancestor_chain_valid=False` 的回执；目标世代 ID 不存在时抛 `ValueError`（HTTP 400）。
+3. **墓碑按目标快照作用域收敛**：凡规范图号、归一化图号或厂商别名出现在目标世代快照内的墓碑一律保持 `active=1`——目标分代内的隐患墓碑不可能因回滚被解封。仅对目标快照中根本不存在的图号（高代新件废止）软解封，避免无效墓碑误挡回滚后目录与替代排序。
+4. **可复现分代证明**：回滚后由真实不可变快照的 `index_digest`、`policy_digest` 与作用域内墓碑集合重算 `active_digest`（`proof_ledger.recompute_generation_active_digest`），与事务写入值逐字节比对；同时复核无作用域内墓碑泄漏，任一不满足则验收失败并抛错，不会静默提交。
+5. **回滚计划候选域**：`compute_safe_rollback_plan()` 只在合法祖先链候选内按 `(非空目录, 快照内废止件更少, 有效件更多, lock_version)` 排序，不再跨链按件数挑选；无祖先候选时 `recommended_generation_id=None`。
+
+回执 `RollbackExecutionReceipt` 新增 `rolled_back`、`ancestor_chain_valid`、`retained_tombstones`、`released_tombstones`、`expected_active_digest`、`proof_verified` 字段，ROLLBACK 台账摘要同步落链，可独立复核。
+
 ## 4. HTTP 诊断 API 契约 (`src/spare_bom_index/server.py`)
 
 | 方法 | 路径 | 说明 | 关键错误码 |

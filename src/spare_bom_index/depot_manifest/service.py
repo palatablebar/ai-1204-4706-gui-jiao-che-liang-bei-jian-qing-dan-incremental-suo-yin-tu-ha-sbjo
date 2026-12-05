@@ -82,8 +82,14 @@ class DepotManifestService:
         """Append a ROLLBACK manifest record after switching back to a safe generation."""
         summary = {
             "depot_id": self.depot_id,
+            "rolled_back": receipt.rolled_back,
+            "ancestor_chain_valid": receipt.ancestor_chain_valid,
             "stale_cache_purged": receipt.stale_cache_purged,
             "surviving_part_count": receipt.surviving_part_count,
+            "retained_tombstones": list(receipt.retained_tombstones),
+            "released_tombstones": list(receipt.released_tombstones),
+            "proof_verified": receipt.proof_verified,
+            "expected_active_digest": receipt.expected_active_digest,
             "rationale": receipt.rationale,
         }
         raw = self.store.append_manifest_entry(

@@ -18,6 +18,71 @@ from spare_bom_index.depot_manifest.contracts import (
 )
 
 
+def recompute_generation_active_digest(
+    generation: GenerationRecord,
+    active_tombstone_drawings: Sequence[str],
+) -> str:
+    """Reproduce the effective active digest from the real immutable generation snapshot.
+
+    The digest material is exactly the canonical form persisted by every state-changing
+    transaction (commit / annulment / rollback), so any independent caller can rebuild it
+    solely from the stored snapshot plus the currently active tombstones.
+    """
+    tombstones_sorted = sorted(set(active_tombstone_drawings))
+    return compute_json_digest(
+        {
+            "generation_id": generation.generation_id,
+            "index_digest": generation.index_digest,
+            "policy_digest": generation.policy_digest,
+            "tombstones": tombstones_sorted,
+        }
+    )
+
+
+def verify_rollback_proof(
+    *,
+    generation: GenerationRecord | None,
+    recorded_active_digest: str,
+    active_tombstone_drawings: Sequence[str],
+    retained_tombstones: Sequence[str],
+) -> tuple[bool, str]:
+    """Accept a rollback only when its proof is reproducible and no in-scope tombstone leaked.
+
+    Checks performed by the rollback entry:
+      1. the recorded active digest must equal the digest recomputed from the real snapshot;
+      2. every retained tombstone must still be part of the active tombstone set;
+      3. no active tombstone may reference a drawing physically present in the snapshot
+         (hazard drawings inside the target generation must remain sealed after rollback).
+    """
+    if generation is None:
+        return False, "目标世代快照缺失，无法复算分代证明。"
+
+    active_set = set(active_tombstone_drawings)
+    missing_retained = sorted(set(retained_tombstones) - active_set)
+    if missing_retained:
+        return False, f"目标分代隐患墓碑在回滚后失效: {missing_retained}"
+
+    scoped_codes: set[str] = set()
+    for doc in generation.payload.get("documents", {}).values():
+        for key in ("canonical_drawing_code", "normalized_drawing_code"):
+            code = str(doc.get(key, "")).strip().upper()
+            if code:
+                scoped_codes.add(code)
+        for alias in doc.get("vendor_aliases", []):
+            code = str(alias).strip().upper()
+            if code:
+                scoped_codes.add(code)
+    leaked = sorted(active_set - set(retained_tombstones))
+    in_scope_leaks = sorted(d for d in leaked if d in scoped_codes)
+    if in_scope_leaks:
+        return False, f"目标分代内隐患墓碑被解封: {in_scope_leaks}"
+
+    expected_digest = recompute_generation_active_digest(generation, list(active_set))
+    if expected_digest != recorded_active_digest:
+        return False, "生效摘要无法由真实快照摘要复现，分代证明验收失败。"
+    return True, expected_digest
+
+
 def verify_manifest_chain(records: Sequence[ManifestRecord]) -> LedgerVerificationResult:
     """Recompute every manifest proof_hash from GENESIS to verify zero ledger tampering."""
     if not records:

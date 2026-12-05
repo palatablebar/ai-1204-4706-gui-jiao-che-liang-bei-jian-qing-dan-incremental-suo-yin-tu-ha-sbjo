@@ -138,6 +138,24 @@ class TombstoneRecord:
     active: bool
 
 
+@dataclass(frozen=True)
+class ScopedRollbackResult:
+    """Outcome of an ancestor-verified generation rollback with scoped tombstone retention."""
+
+    previous_generation_id: str | None
+    active_generation_id: str
+    previous_lock_version: int
+    new_lock_version: int
+    active_digest: str
+    policy_digest: str
+    ancestor_chain_valid: bool
+    switched: bool
+    retained_tombstones: tuple[str, ...]
+    released_tombstones: tuple[str, ...]
+    stale_cache_purged: int
+    updated_at: str
+
+
 class BomStore:
     """Transactional SQLite WAL store for BOM generations, tombstones, cache, and manifests."""
 
@@ -505,6 +523,165 @@ class BomStore:
             lock_version=new_version,
             active_digest=effective_digest,
             policy_digest=target["policy_digest"],
+            updated_at=now,
+        )
+
+    @staticmethod
+    def _generation_row_scoped_drawings(row: sqlite3.Row) -> list[str]:
+        """Extract every drawing code physically present in a persisted generation snapshot."""
+        payload = json.loads(row["payload_json"])
+        scoped: set[str] = set()
+        for doc in payload.get("documents", {}).values():
+            for key in ("canonical_drawing_code", "normalized_drawing_code"):
+                code = str(doc.get(key, "")).strip().upper()
+                if code:
+                    scoped.add(code)
+            for alias in doc.get("vendor_aliases", []):
+                code = str(alias).strip().upper()
+                if code:
+                    scoped.add(code)
+        return sorted(scoped)
+
+    def rollback_active_generation_scoped(
+        self,
+        *,
+        target_generation_id: str,
+        expected_version: int,
+        mark_previous_status: str = "ROLLED_BACK",
+    ) -> ScopedRollbackResult:
+        """Atomically roll back to a target generation under strict ancestor-chain validation.
+
+        Tombstones whose canonical drawing physically exists inside the target snapshot are
+        always retained active — hazard tombstones inside the target generation can never be
+        unsealed by a rollback. Only tombstones for drawings absent from the target snapshot
+        (high-generation-only revocations) are released, so they cannot over-block the
+        rolled-back catalog or distort its substitution ranking.
+        """
+        now = utc_now_iso()
+        new_version = expected_version + 1
+        with self.transaction() as conn:
+            cur = conn.execute(
+                "SELECT lock_version, active_generation_id FROM lock_state WHERE scope = 'active_bom'"
+            ).fetchone()
+            actual_version = int(cur["lock_version"])
+            if actual_version != expected_version:
+                raise OptimisticLockConflictError(expected_version, actual_version)
+
+            current_generation_id = cur["active_generation_id"]
+            target = conn.execute(
+                "SELECT * FROM generations WHERE generation_id = ?",
+                (target_generation_id,),
+            ).fetchone()
+            if target is None:
+                raise ValueError(f"Target generation does not exist: {target_generation_id}")
+
+            # Strict ancestor-chain validation walked entirely inside the write transaction.
+            ancestor_valid = False
+            cursor_id = current_generation_id
+            seen: set[str] = set()
+            while cursor_id and cursor_id not in seen:
+                if cursor_id == target_generation_id:
+                    ancestor_valid = True
+                    break
+                seen.add(cursor_id)
+                row = conn.execute(
+                    "SELECT parent_generation_id FROM generations WHERE generation_id = ?",
+                    (cursor_id,),
+                ).fetchone()
+                if row is None:
+                    break
+                cursor_id = row["parent_generation_id"]
+
+            if not ancestor_valid:
+                # Refuse the switch: keep the original generation, lock version, and all tombstones.
+                state_row = conn.execute(
+                    "SELECT * FROM lock_state WHERE scope = 'active_bom'"
+                ).fetchone()
+                active_drawings = self._active_tombstone_drawings(conn)
+                return ScopedRollbackResult(
+                    previous_generation_id=current_generation_id,
+                    active_generation_id=current_generation_id or target_generation_id,
+                    previous_lock_version=expected_version,
+                    new_lock_version=expected_version,
+                    active_digest=state_row["active_digest"],
+                    policy_digest=state_row["policy_digest"],
+                    ancestor_chain_valid=False,
+                    switched=False,
+                    retained_tombstones=tuple(active_drawings),
+                    released_tombstones=(),
+                    stale_cache_purged=0,
+                    updated_at=now,
+                )
+
+            prev_gen = current_generation_id
+            if prev_gen and prev_gen != target_generation_id:
+                conn.execute(
+                    "UPDATE generations SET status = ? WHERE generation_id = ?",
+                    (mark_previous_status, prev_gen),
+                )
+            conn.execute(
+                "UPDATE generations SET status = 'ACTIVE' WHERE generation_id = ?",
+                (target_generation_id,),
+            )
+
+            scoped_drawings = set(self._generation_row_scoped_drawings(target))
+            active_rows = conn.execute(
+                "SELECT DISTINCT canonical_drawing FROM annulment_tombstones WHERE active = 1"
+            ).fetchall()
+            active_drawings = [r["canonical_drawing"] for r in active_rows]
+            retained = sorted(d for d in active_drawings if d in scoped_drawings)
+            released = sorted(d for d in active_drawings if d not in scoped_drawings)
+            if released:
+                conn.executemany(
+                    "UPDATE annulment_tombstones SET active = 0 WHERE canonical_drawing = ? AND active = 1",
+                    [(d,) for d in released],
+                )
+
+            active_tombstones = self._active_tombstone_drawings(conn)
+            effective_digest = compute_json_digest(
+                {
+                    "generation_id": target_generation_id,
+                    "index_digest": target["index_digest"],
+                    "policy_digest": target["policy_digest"],
+                    "tombstones": active_tombstones,
+                }
+            )
+            updated = conn.execute(
+                """
+                UPDATE lock_state
+                SET active_generation_id = ?, lock_version = ?, active_digest = ?,
+                    policy_digest = ?, updated_at = ?
+                WHERE scope = 'active_bom' AND lock_version = ?
+                """,
+                (
+                    target_generation_id,
+                    new_version,
+                    effective_digest,
+                    target["policy_digest"],
+                    now,
+                    expected_version,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise OptimisticLockConflictError(expected_version, actual_version)
+
+        purged = self.purge_stale_cache(
+            target_generation_id,
+            effective_digest,
+            target["policy_digest"],
+        )
+        return ScopedRollbackResult(
+            previous_generation_id=prev_gen,
+            active_generation_id=target_generation_id,
+            previous_lock_version=expected_version,
+            new_lock_version=new_version,
+            active_digest=effective_digest,
+            policy_digest=target["policy_digest"],
+            ancestor_chain_valid=True,
+            switched=True,
+            retained_tombstones=tuple(retained),
+            released_tombstones=tuple(released),
+            stale_cache_purged=purged,
             updated_at=now,
         )
 
