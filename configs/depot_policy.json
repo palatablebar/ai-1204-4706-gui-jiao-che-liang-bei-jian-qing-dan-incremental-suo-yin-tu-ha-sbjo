@@ -1,0 +1,50 @@
+{
+  "depot_id": "BJ-EMU-DEPOT-01",
+  "policy_version": "2026.12-r1",
+  "bm25f": {
+    "k1": 1.4,
+    "field_weights": {
+      "drawing_no": 3.6,
+      "part_name": 2.2,
+      "spec_text": 1.6,
+      "subsystem": 1.4,
+      "vendor_aliases": 2.8
+    },
+    "field_b": {
+      "drawing_no": 0.35,
+      "part_name": 0.65,
+      "spec_text": 0.75,
+      "subsystem": 0.45,
+      "vendor_aliases": 0.30
+    }
+  },
+  "attribute_weights": {
+    "vehicle_series": 2.4,
+    "subsystem_code": 2.0,
+    "voltage_class": 1.5,
+    "material_grade": 1.3,
+    "safety_level": 1.8,
+    "bogie_position": 1.4,
+    "torque_bucket": 1.1
+  },
+  "fusion": {
+    "method": "rrf",
+    "rrf_k": 40.0,
+    "lexical_weight": 0.62,
+    "attribute_weight": 0.38,
+    "softmax_temperature": 1.0,
+    "default_top_k": 10
+  },
+  "drift_thresholds": {
+    "max_recall_drop": 0.15,
+    "max_ndcg_drop": 0.12,
+    "require_zero_annulled_leakage": true
+  },
+  "canonical_prefix_priority": [
+    "CRH",
+    "FXD",
+    "CR400",
+    "BJC",
+    "TB"
+  ]
+}

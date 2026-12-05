@@ -1,0 +1,32 @@
+{
+  "order_id": "ANNUL-2026-019",
+  "depot_id": "BJ-EMU-DEPOT-01",
+  "issuer": "chief_eng.wang_qiang",
+  "reason": "批量抽检发现早期图号制动夹钳密封槽公差超差与旧版闸片热裂纹风险，下达废止令",
+  "revoked_drawings": [
+    "CRH380A-BR11-02",
+    "CR400AF-BR12-09"
+  ],
+  "prefer_rollback_on_empty": false,
+  "verification_queries": [
+    {
+      "query_id": "VQ-01",
+      "query_text": "CRH380A 盘形制动夹钳",
+      "attributes": {
+        "vehicle_series": "CRH380A",
+        "subsystem_code": "BRAKE"
+      },
+      "expected_excluded_drawings": ["CRH380A-BR11-02"]
+    },
+    {
+      "query_id": "VQ-02",
+      "query_text": "CR400AF 粉末冶金 闸片",
+      "attributes": {
+        "vehicle_series": "CR400AF",
+        "subsystem_code": "BRAKE"
+      },
+      "expected_excluded_drawings": ["CR400AF-BR12-09"],
+      "relevant_part_ids": ["SP-BR-0010"]
+    }
+  ]
+}

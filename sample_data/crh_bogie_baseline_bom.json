@@ -1,0 +1,165 @@
+{
+  "changeset_id": "CS-2026-BASE-001",
+  "depot_id": "BJ-EMU-DEPOT-01",
+  "operator": "eng.li_wei",
+  "description": "动车组转向架与牵引制动核心备件基线清单",
+  "parts": [
+    {
+      "part_id": "SP-BG-0001",
+      "drawing_no": "ＣＲＨ３８０Ａ－ＢＧ０１－０１（轴箱双列圆锥滚子轴承）",
+      "part_name": "轴箱圆锥滚子轴承总成",
+      "spec_text": "内径130mm 外径240mm 油脂润滑 速度等级350km/h （CRH380A转向架一系）",
+      "subsystem": "转向架系统",
+      "vendor_aliases": ["SFK-BG130-OLD", "ZXY-380A-01A"],
+      "attributes": {
+        "vehicle_series": "CRH380A",
+        "subsystem_code": "BOGIE",
+        "voltage_class": "NONE",
+        "material_grade": "G20CrNi2MoA",
+        "safety_level": "CLASS_A",
+        "bogie_position": "AXLE_BOX",
+        "torque_bucket": "T_HIGH"
+      }
+    },
+    {
+      "part_id": "SP-BG-0002",
+      "drawing_no": "CRH380A-BG02-04",
+      "part_name": "一系钢弹簧橡胶减振垫",
+      "spec_text": "刚度24.5kN/mm 氯丁橡胶耐寒-40C 抗臭氧老化",
+      "subsystem": "转向架系统",
+      "vendor_aliases": ["ZXY-SPR-04", "QT-380-BG0204"],
+      "attributes": {
+        "vehicle_series": "CRH380A",
+        "subsystem_code": "BOGIE",
+        "voltage_class": "NONE",
+        "material_grade": "CR_RUBBER",
+        "safety_level": "CLASS_B",
+        "bogie_position": "PRIMARY_SUSP",
+        "torque_bucket": "T_MED"
+      }
+    },
+    {
+      "part_id": "SP-BR-0003",
+      "drawing_no": "CRH380A-BR11-02（盘形制动夹钳单元）",
+      "part_name": "盘形基础制动夹钳",
+      "spec_text": "额定夹紧力42kN 带停放制动缸 间隙自动调整 适配闸片厚度35mm",
+      "subsystem": "制动系统",
+      "vendor_aliases": ["KNB-CAL-1102", "ZD-380A-JQ02"],
+      "attributes": {
+        "vehicle_series": "CRH380A",
+        "subsystem_code": "BRAKE",
+        "voltage_class": "DC110V",
+        "material_grade": "QT500_7",
+        "safety_level": "CLASS_A",
+        "bogie_position": "BRAKE_BEAM",
+        "torque_bucket": "T_HIGH"
+      }
+    },
+    {
+      "part_id": "SP-BR-0004",
+      "drawing_no": "CR400AF-BR12-09",
+      "part_name": "粉末冶金燕尾制动闸片",
+      "spec_text": "摩擦系数0.36 铜基粉末冶金 耐温750C 燕尾滑槽安装",
+      "subsystem": "制动系统",
+      "vendor_aliases": ["TY-PAD-4009", "ZP-400AF-09"],
+      "attributes": {
+        "vehicle_series": "CR400AF",
+        "subsystem_code": "BRAKE",
+        "voltage_class": "NONE",
+        "material_grade": "CU_PM",
+        "safety_level": "CLASS_A",
+        "bogie_position": "BRAKE_DISC",
+        "torque_bucket": "T_LOW"
+      }
+    },
+    {
+      "part_id": "SP-TR-0005",
+      "drawing_no": "CR400AF-TR21-01（主牵引IGBT功率模块）",
+      "part_name": "牵引变流器IGBT功率模块",
+      "spec_text": "3300V 1500A 水冷基板 双单元半桥 低感母排接口",
+      "subsystem": "牵引传动系统",
+      "vendor_aliases": ["ZZE-IGBT-3315", "QY-400AF-2101"],
+      "attributes": {
+        "vehicle_series": "CR400AF",
+        "subsystem_code": "TRACTION",
+        "voltage_class": "AC25KV_DC1500V",
+        "material_grade": "ALSIC_CU",
+        "safety_level": "CLASS_A",
+        "bogie_position": "UNDERFRAME",
+        "torque_bucket": "T_LOW"
+      }
+    },
+    {
+      "part_id": "SP-HV-0006",
+      "drawing_no": "CR400AF-HV31-05",
+      "part_name": "受电弓浸金属碳滑板",
+      "spec_text": "长度1080mm 浸铜碳材料 铝托架带气路裂纹监测槽",
+      "subsystem": "高压受流系统",
+      "vendor_aliases": ["SGG-STRIP-3105", "HV-AF-CARBON05"],
+      "attributes": {
+        "vehicle_series": "CR400AF",
+        "subsystem_code": "HIGH_VOLTAGE",
+        "voltage_class": "AC25KV",
+        "material_grade": "CU_CARBON",
+        "safety_level": "CLASS_A",
+        "bogie_position": "ROOF",
+        "torque_bucket": "T_LOW"
+      }
+    },
+    {
+      "part_id": "SP-CP-0007",
+      "drawing_no": "CRH380A-CP41-03",
+      "part_name": "半永久车钩压溃管组件",
+      "spec_text": "吸能行程280mm 触发载荷820kN 变形防爬齿接口",
+      "subsystem": "车钩缓冲系统",
+      "vendor_aliases": ["CG-TUBE-4103", "SCH-380-CRUSH03"],
+      "attributes": {
+        "vehicle_series": "CRH380A",
+        "subsystem_code": "COUPLER",
+        "voltage_class": "NONE",
+        "material_grade": "Q460E",
+        "safety_level": "CLASS_A",
+        "bogie_position": "CAR_END",
+        "torque_bucket": "T_HIGH"
+      }
+    },
+    {
+      "part_id": "SP-DR-0008",
+      "drawing_no": "CR400AF-DR51-07",
+      "part_name": "塞拉门丝杠驱动电机总成",
+      "spec_text": "DC110V 无刷直流电机 带双通道霍尔编码器与防夹力矩检测",
+      "subsystem": "车门系统",
+      "vendor_aliases": ["KM-DOOR-5107", "SLM-400-M07"],
+      "attributes": {
+        "vehicle_series": "CR400AF",
+        "subsystem_code": "DOOR",
+        "voltage_class": "DC110V",
+        "material_grade": "AL6061_T6",
+        "safety_level": "CLASS_B",
+        "bogie_position": "CAR_SIDE",
+        "torque_bucket": "T_LOW"
+      }
+    }
+  ],
+  "alias_pairs": [
+    ["CRH380A-BG01-01", "SFK-BG130-OLD"],
+    ["SFK-BG130-OLD", "ZXY-380A-01A"],
+    ["CRH380A-BR11-02", "KNB-CAL-1102"],
+    ["KNB-CAL-1102", "ZD-380A-JQ02"],
+    ["CR400AF-TR21-01", "ZZE-IGBT-3315"],
+    ["ZZE-IGBT-3315", "QY-400AF-2101"],
+    ["CR400AF-HV31-05", "SGG-STRIP-3105"]
+  ],
+  "substitutions": [
+    {
+      "source_drawing": "CRH380A-BG02-04",
+      "replacement_drawing": "CRH380A-BG02-04R1",
+      "reason": "耐寒胶料配方升级"
+    },
+    {
+      "source_drawing": "CR400AF-BR12-09",
+      "replacement_drawing": "CR400AF-BR12-10",
+      "reason": "高寒线路低磨耗燕尾闸片替代"
+    }
+  ]
+}

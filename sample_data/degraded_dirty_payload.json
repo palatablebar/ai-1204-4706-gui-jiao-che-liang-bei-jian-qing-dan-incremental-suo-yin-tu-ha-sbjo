@@ -1,0 +1,42 @@
+{
+  "scenario": "degraded_dirty_inputs",
+  "dirty_drawing_samples": [
+    "　ＣＲＨ３８０Ａ－ＢＧ０１－０１（轴箱双列圆锥滚子轴承／１３０ｍｍ）　",
+    "ＦＸＤ３—ＴＲ２２–０３【牵引电机PT100传感器（双支）】"
+  ],
+  "unordered_alias_pairs": [
+    ["OEM-LEGACY-99", "ZXY-380A-01A"],
+    ["SFK-BG130-OLD", "CRH380A-BG01-01"],
+    ["ZXY-380A-01A", "SFK-BG130-OLD"]
+  ],
+  "cyclic_substitutions": [
+    {
+      "source_drawing": "CRH380A-BG09-01",
+      "replacement_drawing": "CRH380A-BG09-02",
+      "reason": "第一次替代"
+    },
+    {
+      "source_drawing": "CRH380A-BG09-02",
+      "replacement_drawing": "CRH380A-BG09-03",
+      "reason": "第二次替代"
+    },
+    {
+      "source_drawing": "CRH380A-BG09-03",
+      "replacement_drawing": "CRH380A-BG09-01",
+      "reason": "错误回指原图号构成死循环"
+    }
+  ],
+  "stale_lock_expected_version": 0,
+  "extreme_logits": [12500.0, 12499.2, 12498.5, -9800.0],
+  "empty_query": {
+    "query_text": "不存在的超导磁悬浮液氦阀",
+    "attributes": {
+      "vehicle_series": "UNKNOWN_SERIES"
+    }
+  },
+  "empty_relevant_eval_case": {
+    "query_id": "VQ-EMPTY-REL",
+    "query_text": "轴箱轴承",
+    "relevant_part_ids": []
+  }
+}

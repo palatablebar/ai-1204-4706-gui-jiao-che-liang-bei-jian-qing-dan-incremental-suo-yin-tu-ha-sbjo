@@ -1,0 +1,72 @@
+{
+  "changeset_id": "CS-2026-INC-002",
+  "depot_id": "BJ-EMU-DEPOT-01",
+  "operator": "eng.zhang_min",
+  "description": "冬季高寒修程备件图号增量变更与新供方旧图号归并",
+  "parts": [
+    {
+      "part_id": "SP-BG-0009",
+      "drawing_no": "CRH380A-BG02-04R1",
+      "part_name": "高寒增强一系橡胶减振垫",
+      "spec_text": "刚度24.8kN/mm 硅氟复配胶 耐寒-50C 直接替代BG02-04",
+      "subsystem": "转向架系统",
+      "vendor_aliases": ["ZXY-SPR-04R1", "QT-380-BG0204-COLD"],
+      "attributes": {
+        "vehicle_series": "CRH380A",
+        "subsystem_code": "BOGIE",
+        "voltage_class": "NONE",
+        "material_grade": "FVMQ_RUBBER",
+        "safety_level": "CLASS_B",
+        "bogie_position": "PRIMARY_SUSP",
+        "torque_bucket": "T_MED"
+      }
+    },
+    {
+      "part_id": "SP-BR-0010",
+      "drawing_no": "CR400AF-BR12-10（高寒低磨耗闸片）",
+      "part_name": "高寒低磨耗粉末冶金闸片",
+      "spec_text": "摩擦系数0.37 铜铁复合基体 湿态稳定性提升 兼容CR400AF盘形制动",
+      "subsystem": "制动系统",
+      "vendor_aliases": ["TY-PAD-4010", "ZP-400AF-10C"],
+      "attributes": {
+        "vehicle_series": "CR400AF",
+        "subsystem_code": "BRAKE",
+        "voltage_class": "NONE",
+        "material_grade": "CU_FE_PM",
+        "safety_level": "CLASS_A",
+        "bogie_position": "BRAKE_DISC",
+        "torque_bucket": "T_LOW"
+      }
+    },
+    {
+      "part_id": "SP-TR-0011",
+      "drawing_no": "FXD3-TR22-03（轴悬牵引电机定子绕组）",
+      "part_name": "交流牵引电机温度传感器套件",
+      "spec_text": "PT100双支冗余 引线耐温200C 防振动屏蔽接头 适配FXD3电力机车",
+      "subsystem": "牵引传动系统",
+      "vendor_aliases": ["ZZD-PT100-2203", "FXD-TM-TEMP03"],
+      "attributes": {
+        "vehicle_series": "FXD3",
+        "subsystem_code": "TRACTION",
+        "voltage_class": "DC110V",
+        "material_grade": "PT100_SS316",
+        "safety_level": "CLASS_B",
+        "bogie_position": "TRACTION_MOTOR",
+        "torque_bucket": "T_LOW"
+      }
+    }
+  ],
+  "alias_pairs": [
+    ["CRH380A-BG01-01", "SKF-OEM-130240"],
+    ["CR400AF-BR12-10", "TY-PAD-4010"],
+    ["TY-PAD-4010", "ZP-400AF-10C"],
+    ["FXD3-TR22-03", "ZZD-PT100-2203"]
+  ],
+  "substitutions": [
+    {
+      "source_drawing": "CRH380A-BG02-04R1",
+      "replacement_drawing": "CRH380A-BG02-04R2",
+      "reason": "预留下一修程防冰涂层版本"
+    }
+  ]
+}
